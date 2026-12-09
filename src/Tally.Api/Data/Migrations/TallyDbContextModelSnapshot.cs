@@ -25,6 +25,22 @@ namespace Tally.Api.Data.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Tally.Api.Data.DailyWeight", b =>
+                {
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("WeightKg")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("ProfileId", "Date");
+
+                    b.ToTable("DailyWeights");
+                });
+
             modelBuilder.Entity("Tally.Api.Data.DiaryEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -602,6 +618,15 @@ namespace Tally.Api.Data.Migrations
                     b.HasIndex("SavedMealId");
 
                     b.ToTable("SavedMealItem");
+                });
+
+            modelBuilder.Entity("Tally.Api.Data.DailyWeight", b =>
+                {
+                    b.HasOne("Tally.Api.Data.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Tally.Api.Data.DiaryEntry", b =>

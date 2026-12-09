@@ -30,6 +30,40 @@ describe('DiaryPage', () => {
     expect(screen.getByText('Sat 17/10/2026')).toBeInTheDocument();
   });
 
+  it('saves and clears weight for the selected diary date', async () => {
+    const day = emptyDay('2026-10-17');
+    const path = '/api/diary/2026-10-17/weight';
+    const fetch = mockFetch([
+      { path: '/api/profiles/p1', body: profile },
+      { path: '/api/diary/2026-10-17', body: () => day },
+      { path: '/api/diary/2026-10-18', body: emptyDay('2026-10-18') },
+      {
+        method: 'PUT', path, body: ({ body }: RequestInit) => {
+          day.weightKg = JSON.parse(body as string).weightKg;
+        },
+      },
+    ]);
+    renderDiary('/diary/2026-10-17');
+
+    const input = await screen.findByRole('textbox', { name: 'Weight (kg)' });
+    await userEvent.type(input, '72,45');
+    await userEvent.click(screen.getByRole('button', { name: 'Save weight' }));
+    expect(await screen.findByText('Weight saved.')).toBeInTheDocument();
+    expect(input).toHaveValue('72.45');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Next day' }));
+    expect(await screen.findByRole('textbox', { name: 'Weight (kg)' })).toHaveValue('');
+    await userEvent.click(screen.getByRole('button', { name: 'Previous day' }));
+    const savedInput = await screen.findByRole('textbox', { name: 'Weight (kg)' });
+    expect(savedInput).toHaveValue('72.45');
+
+    await userEvent.clear(savedInput);
+    await userEvent.click(screen.getByRole('button', { name: 'Clear weight' }));
+    expect(await screen.findByText('Weight cleared.')).toBeInTheDocument();
+    expect(fetch.mock.calls.filter(([url]) => url === path).map(([, init]) => JSON.parse(init!.body as string)))
+      .toEqual([{ weightKg: 72.45 }, { weightKg: null }]);
+  });
+
   it('copies a meal from yesterday', async () => {
     const fetch = mockFetch([
       { path: '/api/profiles/p1', body: profile },

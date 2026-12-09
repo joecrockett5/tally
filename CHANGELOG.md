@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-09
+
+### Added
+
+- **Diary:** You can now add your current daily weight on the diary page.
+- **History:** On the weekly history page a histogram for the weekly weights is shown in either line or bar charts. A badge indicates the weight trend compared to the previous week.
+- **History:** On the monthly history page a histogram for the monthly weights is shown in either line or bar charts. A badge indicates the weight trend within the month.
+
 ## [1.3.0] - 2026-11-16
 
 ### Added
@@ -56,7 +64,8 @@ First public release, published as a multi-architecture container image
 - **Installable app:** a mobile-first PWA whose app shell opens instantly; diary data always comes from your server.
 - **Self-hosting:** Docker Compose setup with PostgreSQL 18, automatic database migrations on start, and a `/healthz` endpoint that reports the running version.
 
-[Unreleased]: https://github.com/joecrockett5/tally/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/joecrockett5/tally/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/joecrockett5/tally/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/joecrockett5/tally/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/joecrockett5/tally/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/joecrockett5/tally/compare/v1.0.0...v1.1.0

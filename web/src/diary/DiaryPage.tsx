@@ -10,14 +10,16 @@ import { useToday } from '../profile/ConfigProvider';
 import { useActiveProfile } from '../profile/ProfileProvider';
 import { CopyMealSheet } from './CopyMealSheet';
 import { DayTotals } from './DayTotals';
+import { DailyWeightForm } from './DailyWeightForm';
 import { EntrySheet } from './EntrySheet';
 import { SaveMealSheet } from './SaveMealSheet';
 
 export function DiaryPage() {
   const { date: param } = useParams();
   const today = useToday();
+  const profile = useActiveProfile();
   if (!isIsoDate(param)) return <Navigate to={`/diary/${today}`} replace />;
-  return <DiaryDay date={param} today={today} />;
+  return <DiaryDay key={`${profile.id}:${param}`} date={param} today={today} />;
 }
 
 function DiaryDay({ date, today }: { date: string; today: string }) {
@@ -85,6 +87,7 @@ function DiaryDay({ date, today }: { date: string; today: string }) {
       {day.data && (
         <>
           <DayTotals totals={day.data.totals} goals={day.data.goals} />
+          <DailyWeightForm date={date} weightKg={day.data.weightKg} onSaved={day.reload} />
           {day.data.meals.map(({ entries, totals, active, ...meal }) => (
             <section key={meal.id} className="card meal" aria-labelledby={`meal-${meal.id}`}>
               <header className="card-header">

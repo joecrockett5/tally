@@ -30,7 +30,10 @@ public sealed record EntryDto(
 /// <param name="Active">False for a meal that has since been removed but still holds entries on this day.</param>
 public sealed record MealDto(Guid Id, string Name, bool Active, IReadOnlyList<EntryDto> Entries, NutrientTotals Totals);
 
-public sealed record DayDto(DateOnly Date, IReadOnlyList<MealDto> Meals, NutrientTotals Totals, GoalsDto? Goals);
+public sealed record DayDto(DateOnly Date, IReadOnlyList<MealDto> Meals, NutrientTotals Totals, GoalsDto? Goals, decimal? WeightKg);
+
+public sealed record UpdateWeightRequest(
+    [property: System.Text.Json.Serialization.JsonRequired] decimal? WeightKg);
 
 /// <summary>Daily targets; null means "no target". Filled in by the goals feature.</summary>
 public sealed record GoalsDto(

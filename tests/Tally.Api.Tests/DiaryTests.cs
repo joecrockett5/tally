@@ -146,6 +146,34 @@ public sealed class DiaryTests(TallyApiFactory factory)
     }
 
     [Fact]
+    public async Task Daily_weight_can_be_saved_updated_and_cleared_for_one_profile_and_date()
+    {
+        var (alice, _) = await factory.CreateProfileClientAsync();
+        var (bob, _) = await factory.CreateProfileClientAsync();
+        var path = $"/api/diary/{Day}/weight";
+
+        static async Task<DayDto> GetDay(HttpClient client, string date) =>
+            await (await client.GetAsync($"/api/diary/{date}", Ct)).ReadAsync<DayDto>();
+
+        Assert.Null((await GetDay(alice, Day)).WeightKg);
+        Assert.Equal(HttpStatusCode.NoContent, (await alice.PutAsJsonAsync(path, new UpdateWeightRequest(72.45m), Ct)).StatusCode);
+
+        var day = await GetDay(alice, Day);
+        Assert.Equal(72.45m, day.WeightKg);
+        Assert.Empty(day.Meals.SelectMany(meal => meal.Entries));
+        Assert.Null((await GetDay(bob, Day)).WeightKg);
+        Assert.Null((await GetDay(alice, "2026-03-30")).WeightKg);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await alice.PutAsJsonAsync(path, new UpdateWeightRequest(0), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await alice.PutAsJsonAsync(path, new { }, Ct)).StatusCode);
+        Assert.Equal(72.45m, (await GetDay(alice, Day)).WeightKg);
+        Assert.Equal(HttpStatusCode.NoContent, (await alice.PutAsJsonAsync(path, new UpdateWeightRequest(72.1m), Ct)).StatusCode);
+        Assert.Equal(72.1m, (await GetDay(alice, Day)).WeightKg);
+        Assert.Equal(HttpStatusCode.NoContent, (await alice.PutAsJsonAsync(path, new UpdateWeightRequest(null), Ct)).StatusCode);
+        Assert.Null((await GetDay(alice, Day)).WeightKg);
+    }
+
+    [Fact]
     public async Task Recent_and_frequent_reflect_logging()
     {
         var (client, _) = await factory.CreateProfileClientAsync();

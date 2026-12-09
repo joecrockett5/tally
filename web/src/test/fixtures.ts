@@ -80,5 +80,6 @@ export const emptyDay = (date: string, entries: Entry[] = []): Day => {
     })),
     totals,
     goals: null,
+    weightKg: null,
   };
 };
