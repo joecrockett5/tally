@@ -108,6 +108,7 @@ export interface Goals {
 }
 
 export interface Day {
+  weightKg: number | null;
   date: string;
   /** `active` is false for a meal that has since been removed but still holds entries on this day. */
   meals: (MealSlot & { active: boolean; entries: Entry[]; totals: NutrientTotals })[];
@@ -229,6 +230,7 @@ export interface SavedMeal {
 
 export interface HistoryDay {
   date: string;
+  weightKg: number | null;
   entryCount: number;
   totals: Nutrients;
   incomplete: NutrientKey[];
@@ -239,6 +241,11 @@ export interface History {
   from: string;
   to: string;
   days: HistoryDay[];
+  weight: {
+    averageKg: number | null;
+    previousWeekChangeKg: number | null;
+    periodChangeKg: number | null;
+  };
   loggedDays: number;
   averages: Nutrients;
   macros: {

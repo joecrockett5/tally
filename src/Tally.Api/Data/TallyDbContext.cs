@@ -10,6 +10,7 @@ public sealed class TallyDbContext(DbContextOptions<TallyDbContext> options) : D
     public DbSet<Restaurant> Restaurants => Set<Restaurant>();
     public DbSet<OffBarcodeMiss> OffBarcodeMisses => Set<OffBarcodeMiss>();
     public DbSet<OffSearchCache> OffSearchCache => Set<OffSearchCache>();
+    public DbSet<DailyWeight> DailyWeights => Set<DailyWeight>();
     public DbSet<DiaryEntry> DiaryEntries => Set<DiaryEntry>();
     public DbSet<Recipe> Recipes => Set<Recipe>();
     public DbSet<SavedMeal> SavedMeals => Set<SavedMeal>();
@@ -69,6 +70,12 @@ public sealed class TallyDbContext(DbContextOptions<TallyDbContext> options) : D
         {
             e.HasKey(m => m.Barcode);
             e.Property(m => m.Barcode).HasMaxLength(32);
+        });
+
+        b.Entity<DailyWeight>(e =>
+        {
+            e.HasKey(w => new { w.ProfileId, w.Date });
+            e.HasOne<Profile>().WithMany().HasForeignKey(w => w.ProfileId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<DiaryEntry>(e =>

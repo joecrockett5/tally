@@ -39,6 +39,37 @@ public sealed class HistoryTests(TallyApiFactory factory)
     }
 
     [Fact]
+    public async Task History_includes_weights_on_days_without_food_and_compares_the_previous_week()
+    {
+        var (client, _) = await factory.CreateProfileClientAsync();
+        var (otherProfile, _) = await factory.CreateProfileClientAsync();
+
+        static async Task LogWeight(HttpClient c, string date, decimal weightKg)
+        {
+            var response = await c.PutAsJsonAsync($"/api/diary/{date}/weight", new UpdateWeightRequest(weightKg), Ct);
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        }
+
+        await LogWeight(client, "2026-09-27", 66m);
+        await LogWeight(client, "2026-09-28", 70m);
+        await LogWeight(client, "2026-10-05", 71m);
+        await LogWeight(client, "2026-10-11", 73m);
+        await LogWeight(otherProfile, "2026-10-06", 100m);
+
+        var week = await (await client.GetAsync("/api/history?from=2026-10-05&to=2026-10-11", Ct)).ReadAsync<HistoryDto>();
+        Assert.Equal(0, week.LoggedDays);
+        Assert.Equal(71m, week.Days[0].WeightKg);
+        Assert.Null(week.Days[1].WeightKg);
+        Assert.Equal(72m, week.Weight.AverageKg);
+        Assert.Equal(2m, week.Weight.PreviousWeekChangeKg);
+
+        var month = await (await client.GetAsync("/api/history?from=2026-10-01&to=2026-10-31", Ct)).ReadAsync<HistoryDto>();
+        Assert.Equal(72m, month.Weight.AverageKg);
+        Assert.Equal(2m, month.Weight.PeriodChangeKg);
+        Assert.Null(month.Weight.PreviousWeekChangeKg);
+    }
+
+    [Fact]
     public async Task Exceeding_a_limit_means_not_on_target()
     {
         var goals = new GoalsDto(2000, 70, 20, 260, 90, 30, 50, 6);

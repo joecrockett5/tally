@@ -26,8 +26,12 @@ public sealed class DiaryService(TallyDbContext db, MealPlans mealPlans)
             return new MealDto(m.Slot.Id, m.Slot.Name, m.Active, items, NutrientTotals.Sum(items.Select(i => i.Nutrients).ToList()));
         }).ToList();
 
+        var weightKg = await db.DailyWeights
+            .Where(w => w.ProfileId == profileId && w.Date == date)
+            .Select(w => (decimal?)w.WeightKg)
+            .SingleOrDefaultAsync(ct);
         var goals = await GoalsFor(profileId, ct);
-        return new DayDto(date, meals, NutrientTotals.Sum(entries.Select(e => e.Totals()).ToList()), goals);
+        return new DayDto(date, meals, NutrientTotals.Sum(entries.Select(e => e.Totals()).ToList()), goals, weightKg);
     }
 
     private async Task<GoalsDto?> GoalsFor(Guid profileId, CancellationToken ct) =>

@@ -10,6 +10,7 @@ import { useToday } from '../profile/ConfigProvider';
 import { useActiveProfile } from '../profile/ProfileProvider';
 import { EnergyChart } from './EnergyChart';
 import { MacroSplit } from './MacroSplit';
+import { WeightHistory } from './WeightHistory';
 
 type Period = 'week' | 'month';
 
@@ -32,7 +33,7 @@ export function HistoryPage() {
   const shift = (direction: -1 | 1) =>
     setAnchor(period === 'week' ? addDays(from, 7 * direction) : direction < 0 ? addDays(from, -1) : addDays(to, 1));
   const title = period === 'week' ? `Week of ${formatUkDate(from)}` : formatMonth(from);
-  const h = history.data?.from === from ? history.data : undefined;
+  const h = history.data?.from === from && history.data.to === to ? history.data : undefined;
 
   return (
     <div className="stack">
@@ -63,9 +64,10 @@ export function HistoryPage() {
 
       <ErrorNote error={history.error} onRetry={history.reload} />
       {!h && !history.error && <p className="muted">Loading…</p>}
+      {h && <WeightHistory history={h} period={period} />}
       {h && h.loggedDays === 0 && (
         <section className="card empty">
-          Nothing logged in this {period}. <Link to={`/diary/${today}`}>Go to today's diary</Link>.
+          No food logged in this {period}. <Link to={`/diary/${today}`}>Go to today's diary</Link>.
         </section>
       )}
       {h && h.loggedDays > 0 && (

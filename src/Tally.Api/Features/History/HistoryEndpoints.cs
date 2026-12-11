@@ -9,7 +9,9 @@ using Tally.Api.Infrastructure;
 
 namespace Tally.Api.Features.History;
 
-public sealed record HistoryDay(DateOnly Date, int EntryCount, Nutrients Totals, IReadOnlyList<string> Incomplete, bool? OnTarget);
+public sealed record HistoryDay(DateOnly Date, int EntryCount, Nutrients Totals, IReadOnlyList<string> Incomplete, bool? OnTarget, decimal? WeightKg);
+
+public sealed record WeightSummary(decimal? AverageKg, decimal? PreviousWeekChangeKg, decimal? PeriodChangeKg);
 
 /// <summary>Energy from each macro, using UK label factors (protein 4, carbohydrate 4, fat 9 kcal/g).</summary>
 public sealed record MacroSplit(double ProteinKcal, double CarbohydrateKcal, double FatKcal, double ProteinPct, double CarbohydratePct, double FatPct);
@@ -22,7 +24,8 @@ public sealed record HistoryDto(
     Nutrients Averages,
     MacroSplit? Macros,
     int? DaysOnTarget,
-    GoalsDto Goals);
+    GoalsDto Goals,
+    WeightSummary Weight);
 
 public static class HistoryEndpoints
 {
@@ -35,7 +38,14 @@ public static class HistoryEndpoints
             if (ParseRange(from, to) is not { } range) return BadRange();
             var goals = GoalEndpoints.ToDto(await GoalEndpoints.GetOrCreateAsync(db, profile.Id, ct));
             var entries = await LoadAsync(db, profile.Id, range.From, range.To, ct);
-            return Results.Ok(Build(range.From, range.To, entries, goals));
+            var isWeek = range.To.DayNumber - range.From.DayNumber == 6;
+            var weightFrom = isWeek
+                ? DateOnly.FromDayNumber(Math.Max(0, range.From.DayNumber - 7))
+                : range.From;
+            var weights = await db.DailyWeights
+                .Where(w => w.ProfileId == profile.Id && w.Date >= weightFrom && w.Date <= range.To)
+                .ToDictionaryAsync(w => w.Date, w => w.WeightKg, ct);
+            return Results.Ok(Build(range.From, range.To, entries, goals, weights));
         });
 
         scoped.MapGet("/export/diary.csv", async (string? from, string? to, MealPlans meals, TallyDbContext db, ProfileContext profile, CancellationToken ct) =>
@@ -54,19 +64,22 @@ public static class HistoryEndpoints
             .OrderBy(e => e.Date).ThenBy(e => e.CreatedAt).ThenBy(e => e.Id)
             .ToListAsync(ct);
 
-    public static HistoryDto Build(DateOnly from, DateOnly to, IReadOnlyList<DiaryEntry> entries, GoalsDto goals)
+    public static HistoryDto Build(DateOnly from, DateOnly to, IReadOnlyList<DiaryEntry> entries, GoalsDto goals,
+        IReadOnlyDictionary<DateOnly, decimal> weights)
     {
         var byDay = entries.GroupBy(e => e.Date).ToDictionary(g => g.Key, g => g.ToList());
         var days = new List<HistoryDay>();
-        for (var d = from; d <= to; d = d.AddDays(1))
+        for (var number = from.DayNumber; number <= to.DayNumber; number++)
         {
+            var d = DateOnly.FromDayNumber(number);
+            decimal? weightKg = weights.TryGetValue(d, out var weight) ? weight : null;
             if (!byDay.TryGetValue(d, out var list))
             {
-                days.Add(new HistoryDay(d, 0, Nutrients.Empty, [], null));
+                days.Add(new HistoryDay(d, 0, Nutrients.Empty, [], null, weightKg));
                 continue;
             }
             var totals = NutrientTotals.Sum(list.Select(e => e.Totals()).ToList());
-            days.Add(new HistoryDay(d, list.Count, totals.Values, totals.Incomplete, OnTarget(totals.Values, goals)));
+            days.Add(new HistoryDay(d, list.Count, totals.Values, totals.Incomplete, OnTarget(totals.Values, goals), weightKg));
         }
 
         // Only days with at least one entry count towards averages.
@@ -86,8 +99,25 @@ public static class HistoryEndpoints
             Salt = Avg(n => n.Salt),
         };
 
+        var weighIns = days.Where(d => d.WeightKg is not null).Select(d => d.WeightKg!.Value).ToList();
+        var averageKg = MeanWeight(weighIns);
+        var previousWeek = weights.Where(w => w.Key < from).Select(w => w.Value).ToList();
+        var previousWeekChangeKg = averageKg - MeanWeight(previousWeek);
+        decimal? periodChangeKg = weighIns.Count >= 2 ? weighIns[^1] - weighIns[0] : null;
+
         return new HistoryDto(from, to, days, logged.Count, averages, Macros(logged),
-            goals.EnergyKcal is null ? null : logged.Count(d => d.OnTarget == true), goals);
+            goals.EnergyKcal is null ? null : logged.Count(d => d.OnTarget == true), goals,
+            new WeightSummary(averageKg, previousWeekChangeKg, periodChangeKg));
+    }
+
+    private static decimal? MeanWeight(IReadOnlyList<decimal> weights)
+    {
+        if (weights.Count == 0) return null;
+        // Keep the intermediate values within the range of the recorded weights.
+        var mean = weights[0];
+        for (var i = 1; i < weights.Count; i++)
+            mean += (weights[i] - mean) / (i + 1);
+        return mean;
     }
 
     /// <summary>Energy within ±10% of target and no upper limit (sugars, saturates, salt) exceeded.</summary>

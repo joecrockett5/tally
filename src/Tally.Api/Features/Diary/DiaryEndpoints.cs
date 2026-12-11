@@ -17,6 +17,28 @@ public static class DiaryEndpoints
                 ? Results.Ok(await diary.GetDayAsync(profile.Id, day, ct))
                 : BadDate());
 
+        g.MapPut("/{date}/weight", async (string date, UpdateWeightRequest req, TallyDbContext db, ProfileContext profile, CancellationToken ct) =>
+        {
+            if (!Clock.TryParseDate(date, out var day)) return BadDate();
+            if (req.WeightKg is <= 0)
+                return Results.Problem("Weight must be above zero.", statusCode: 400, title: "invalid_weight");
+
+            if (req.WeightKg is { } weight)
+            {
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO "DailyWeights" ("ProfileId", "Date", "WeightKg")
+                    VALUES ({profile.Id}, {day}, {weight})
+                    ON CONFLICT ("ProfileId", "Date") DO UPDATE SET "WeightKg" = EXCLUDED."WeightKg"
+                    """, ct);
+            }
+            else
+            {
+                await db.DailyWeights.Where(w => w.ProfileId == profile.Id && w.Date == day).ExecuteDeleteAsync(ct);
+            }
+
+            return Results.NoContent();
+        });
+
         g.MapPost("/entries", async (LogEntryRequest req, DiaryService diary, RecipeService recipes, MealPlans meals, TallyDbContext db, ProfileContext profile, CancellationToken ct) =>
         {
             if (!Clock.TryParseDate(req.Date, out var date)) return BadDate();
