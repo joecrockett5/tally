@@ -51,6 +51,8 @@ public static class RecipeEndpoints
             recipe.UpdatedAt = DateTimeOffset.UtcNow;
             db.RemoveRange(recipe.Ingredients);
             recipe.Ingredients = ingredients;
+            // The replacement ingredients already have IDs, so explicitly track them as inserts.
+            db.AddRange(ingredients);
             await db.SaveChangesAsync(ct);
             return Results.Ok(RecipeService.ToDto(recipe, profile.Id));
         });

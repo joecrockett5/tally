@@ -53,6 +53,8 @@ public static class CustomFoodEndpoints
             if (Invalid(input) is { } problem) return problem;
 
             await FoodInputs.ApplyAsync(db, food, input, ct);
+            // ApplyAsync rebuilds servings with new IDs, so explicitly track them as inserts.
+            db.AddRange(food.Servings);
             await db.SaveChangesAsync(ct);
             return Results.Ok(FoodDto.From(food, profile.Id));
         });

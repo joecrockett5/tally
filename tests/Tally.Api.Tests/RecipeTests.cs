@@ -41,6 +41,25 @@ public sealed class RecipeTests(TallyApiFactory factory)
     }
 
     [Fact]
+    public async Task Editing_servings_and_cooked_weight_preserves_recipe_ingredients()
+    {
+        var (client, _) = await factory.CreateProfileClientAsync();
+        var (recipe, _) = await Chilli(client);
+        var path = $"/api/recipes/{recipe.Id}";
+        var input = new RecipeInput(recipe.Name, 5, 1400,
+            recipe.Ingredients.Select(i => new IngredientInput(i.Food.Id, QuantityUnit.Gram, i.Amount, null)).ToList());
+
+        (await client.PutAsJsonAsync(path, input, Ct)).EnsureSuccessStatusCode();
+        var updated = await (await client.GetAsync(path, Ct)).ReadAsync<RecipeDto>();
+
+        Assert.Equal(5, updated.Servings);
+        Assert.Equal(1400, updated.CookedWeightGrams);
+        Assert.Equal(recipe.Ingredients.Select(i => i.Food.Id), updated.Ingredients.Select(i => i.Food.Id));
+        Assert.Equal(112, updated.PerServing.EnergyKcal!.Value, 6);
+        Assert.Equal(40, updated.Per100g!.EnergyKcal!.Value, 6);
+    }
+
+    [Fact]
     public async Task Recipes_log_by_serving_or_grams_and_are_snapshotted()
     {
         var (client, _) = await factory.CreateProfileClientAsync();

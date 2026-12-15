@@ -79,6 +79,22 @@ public sealed class CustomFoodTests(TallyApiFactory factory)
     }
 
     [Fact]
+    public async Task Editing_a_custom_food_replaces_its_servings()
+    {
+        var (client, _) = await factory.CreateProfileClientAsync();
+        var input = Item("Soup") with { Basis = NutritionBasis.Per100g, Servings = [new ServingInput("Cup", 200)] };
+        var food = await Create(client, input);
+        var path = $"/api/foods/{food.Id}";
+
+        (await client.PutAsJsonAsync(path, input with { Servings = [new ServingInput("Bowl", 300)] }, Ct)).EnsureSuccessStatusCode();
+        var updated = await (await client.GetAsync(path, Ct)).ReadAsync<FoodDto>();
+
+        var serving = Assert.Single(updated.Servings);
+        Assert.Equal("Bowl", serving.Name);
+        Assert.Equal(300, serving.Amount);
+    }
+
+    [Fact]
     public async Task Editing_a_logged_custom_food_keeps_the_diary_snapshot()
     {
         var (alice, _) = await factory.CreateProfileClientAsync();
